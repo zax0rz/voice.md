@@ -194,21 +194,53 @@ Aaker's Sincerity dimension (down-to-earth, honest, wholesome, cheerful) maps to
 
 ### Sarcasm ↔ Computational Humor Research
 
-Computational approaches to sarcasm detection and generation (Wallace et al. 2023, Tay et al. 2022) demonstrate that sarcasm is a distinct controllable dimension in text generation, separate from formality and warmth.
+Computational approaches to sarcasm detection and generation demonstrate that sarcasm is a distinct controllable dimension in text generation, separate from formality and warmth. However, sarcasm cannot be meaningfully controlled via a single intensity integer.
 
-**Citation:** Wallace, B., Choudhury, S., & Yang, Y. (2023). Sarcasm in NLP: A Survey. *ACM Computing Surveys*.
+**Sarc7 Framework (Xiong et al., ACL WiNLP 2025)** identifies seven sarcasm subtypes (self-deprecating, brooding, deadpan, polite, obnoxious, raging, manic) and proves that controlling sarcasm requires composite dimensions — incongruity, shock value, and emotional context — not a scalar.
+
+**Implication for voice.md:** The current `sarcasm: 0-10` token is a pragmatic simplification. Future spec versions should evolve to a composite:
+
+```yaml
+sarcasm:
+  type: deadpan      # subtype from Sarc7 taxonomy
+  shock_value: 2     # how surprising the incongruity
+  incongruity: 7     # gap between literal and intended meaning
+  intensity: 5       # overall frequency
+```
+
+For now, the scalar token is sufficient for most brand use cases where sarcasm type is consistent (e.g., always deadpan understatement).
+
+**Citations:**
+- Xiong, L., Gao, R., Jeong, A., et al. (2025). Sarc7: Evaluating Sarcasm Detection and Generation with Seven Types. *ACL (WiNLP)*.
+- Wallace, B., Choudhury, S., & Yang, Y. (2023). Sarcasm in NLP: A Survey. *ACM Computing Surveys*.
 
 ### Persona Consistency Under Cognitive Load
 
-PersonaGym (ACL 2025) demonstrates that LLM persona consistency degrades under cognitive load — structured token-based descriptions outperform prose descriptions for maintaining consistent persona across long outputs and multiple turns.
+PersonaGym (Samuel et al., EMNLP 2025) evaluates LLMs across 200 personas and 10,000 questions. Critical findings:
 
-**Citation:** PersonaGym / PersonaScore, ACL 2025.
+- **Linguistic Habits** is universally the hardest persona task — every model scored below 4.0
+- Model scale does NOT improve consistency: GPT-4.1 scored identically to LLaMA-3-8b
+- Structured token-based descriptions significantly outperform prose descriptions
+- Cognitive load from dense prose causes semantic drift — agents lose their voice mid-output
+
+**Implication for voice.md:** This is the primary empirical justification for the format. 800-word prose brand guidelines cause exactly the drift PersonaGym measures. Structured key-value tokens reduce in-context cognitive load — the agent executes against parameters instead of interpreting narrative.
+
+**Citation:** Samuel, V., Zou, H.P., Zhou, Y., et al. (2025). PersonaGym: Evaluating Persona Agents and LLMs. *Findings of EMNLP*.
 
 ### VAD as Controllable Parameters
 
-Valence/Arousal/Dominance dimensions from sentiment research (Russell 1980, Bradley & Lang 1994) have been shown to correlate with controllable parameters in style transfer and conditional text generation.
+Valence/Arousal/Dominance dimensions from sentiment research (Mehrabian 1980) map directly to voice.md's core tokens:
 
-**Citation:** Russell, J. A. (1980). A circumplex model of affect. *Journal of Personality and Social Psychology*, 39(6), 1161.
+- **Valence** → `warmth` (pleasant, approachable vs. cold)
+- **Arousal** → `intensity` (high-energy, reactive vs. calm, flat)
+- **Dominance** → `formality` (assertive, authoritative vs. casual, deferential)
+
+Choudhury et al. (IJCNLP-AACL 2025) prove LLMs decompose numeric VAD scales into stylistic outputs more precisely than lexical descriptions, while humans align better with explicit words. This validates voice.md's dual-layer architecture: numeric tokens for the machine, prose rationale for the human.
+
+**Citations:**
+- Mehrabian, A. (1980). *Pleasure-Arousal-Dominance*.
+- Choudhury, S.H., Kumar, A., & Martin, L.J. (2025). Evaluating Human-LLM Representation Alignment. *IJCNLP-AACL*.
+- Russell, J. A. (1980). A circumplex model of affect. *JPSP*, 39(6), 1161.
 
 ### Token Format Inspiration
 
@@ -229,6 +261,30 @@ The dual-layer structure (YAML tokens + markdown prose) and versioning approach 
 | `banned-in-examples` | warning | ❌ examples don't contain any banned_phrases entries |
 | `agent-overlap` | warning | Agent overrides produce identical voice profiles |
 | `token-summary` | info | Summary of defined tokens and overrides |
+
+## Implementation Notes
+
+### Attribute Collapse
+
+When interpreting voice.md tokens at execution time, implementations must account for **Attribute Collapse** (Zhong et al., EMNLP 2023). This occurs when control strength for a stylistic attribute exceeds a structural threshold, causing text fluency to degrade irrecoverably — analogous to audio clipping.
+
+**Practical guidance:** A token value of `intensity: 10` should NOT be interpreted as "force 100% intensity vocabulary." It means "bias strongly toward high-intensity language while maintaining fluency." Implementations should use balanced decoding (e.g., Air-Decoding) rather than hard vocabulary constraints.
+
+**Citation:** Zhong, T., Wang, Q., Han, J., et al. (2023). Air-Decoding: Attribute Distribution Reconstruction for Decoding-Time CTG. *EMNLP*.
+
+### Translation Middleware
+
+For closed-model APIs (OpenAI, Anthropic) that don't expose decoding-time intervention, voice.md tokens must be translated:
+
+1. **Token → System Prompt:** Parse YAML tokens into rigid, bulleted system prompt constraints
+2. **VAD → API Parameters:** High arousal → higher temperature; high formality → lower temperature + higher presence_penalty
+3. **Post-Generation Validation:** Check output against `banned_phrases` and token thresholds; re-prompt on violations
+
+### Malleable Prompting Evidence
+
+Zhang et al. (UIST 2026) prove that numeric parameter controls (sliders, toggles) produce more precise LLM output than natural language style descriptions. voice.md's token format is the file-based equivalent of Malleable Prompting's GUI widgets.
+
+**Citation:** Zhang, C., Liu, Y., Nie, L., et al. (2026). From Words to Widgets for Controllable LLM Generation. *UIST*.
 
 ---
 
